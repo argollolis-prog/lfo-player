@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sawtooth LFO Audio Player</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #f5f5f3;
+      color: #1a1a1a;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem 1rem;
+    }
+
+    .card {
+      background: #ffffff;
+      border-radius: 16px;
+      border: 0.5px solid rgba(0,0,0,0.12);
+      padding: 2rem;
+      max-width: 580px;
+      width: 100%;
+    }
+
+    h1 {
+      font-size: 18px;
+      font-weight: 500;
+      margin-bottom: 4px;
+    }
+
+    .subtitle {
+      font-size: 13px;
+      color: #666;
+      margin-bottom: 1.5rem;
+    }
+
+    .play-row {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 1.5rem;
+    }
+
+    #playBtn {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 32px;
+      font-size: 15px;
+      font-weight: 500;
+      border-radius: 12px;
+      background: #e6f1fb;
+      color: #0c447c;
+      border: 0.5px solid #85b7eb;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    #playBtn:hover { background: #b5d4f4; }
+    #playBtn.playing { background: #fcebeb; color: #791f1f; border-color: #f09595; }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 1.25rem;
+    }
+
+    .control-box {
+      background: #f5f5f3;
+      border-radius: 8px;
+      padding: 12px 14px;
+    }
+
+    .control-box .label {
+      font-size: 12px;
+      color: #666;
+      font-weight: 500;
+      margin-bottom: 8px;
+    }
+
+    .btn-group {
+      display: flex;
+      gap: 6px;
+    }
+
+    .tog {
+      flex: 1;
+      padding: 6px;
+      font-size: 13px;
+      border-radius: 8px;
+      cursor: pointer;
+      border: 0.5px solid rgba(0,0,0,0.15);
+      background: #fff;
+      color: #666;
+      transition: all 0.15s;
+    }
+    .tog.active {
+      background: #e6f1fb;
+      color: #0c447c;
+      border-color: #85b7eb;
+    }
+
+    .slider-row {
+      margin-bottom: 1.25rem;
+    }
+
+    .slider-header {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 5px;
+    }
+
+    .slider-header label {
+      font-size: 13px;
+      color: #555;
+    }
+
+    .slider-header .val {
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    input[type=range] {
+      width: 100%;
+      height: 4px;
+      -webkit-appearance: none;
+      appearance: none;
+      background: #ddd;
+      border-radius: 2px;
+      outline: none;
+      cursor: pointer;
+    }
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #378ADD;
+      border: none;
+      cursor: pointer;
+    }
+
+    .slider-hints {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 3px;
+    }
+    .slider-hints span { font-size: 11px; color: #999; }
+
+    canvas {
+      width: 100%;
+      border-radius: 8px;
+      background: #f5f5f3;
+      display: block;
+    }
+
+    .status {
+      margin-top: 10px;
+      text-align: center;
+      font-size: 12px;
+      color: #888;
+    }
+
+    .how-to {
+      margin-top: 1.5rem;
+      padding-top: 1.25rem;
+      border-top: 0.5px solid rgba(0,0,0,0.1);
+    }
+
+    .how-to h2 {
+      font-size: 13px;
+      font-weight: 500;
+      color: #555;
+      margin-bottom: 8px;
+    }
+
+    .how-to ul {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .how-to li {
+      font-size: 12px;
+      color: #777;
+      padding-left: 12px;
+      position: relative;
+    }
+    .how-to li::before {
+      content: '→';
+      position: absolute;
+      left: 0;
+      color: #378ADD;
+    }
+  </style>
+</head>
+<body>
+
+<div class="card">
+  <h1>Sawtooth LFO Player</h1>
+  <p class="subtitle">A low frequency oscillator modulating pitch or volume — built with Web Audio API</p>
+
+  <div class="play-row">
+    <button id="playBtn">▶ Play</button>
+  </div>
+
+  <div class="grid-2">
+    <div class="control-box">
+      <div class="label">LFO direction</div>
+      <div class="btn-group">
+        <button class="tog active" id="btnUp">Ramp-up</button>
+        <button class="tog" id="btnDown">Ramp-down</button>
+      </div>
+    </div>
+    <div class="control-box">
+      <div class="label">LFO controls</div>
+      <div class="btn-group">
+        <button class="tog active" id="btnPitch">Pitch</button>
+        <button class="tog" id="btnVol">Volume</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="slider-row">
+    <div class="slider-header">
+      <label>LFO speed</label>
+      <span class="val" id="lfoRateLabel">0.5 Hz</span>
+    </div>
+    <input type="range" min="0.1" max="4" step="0.1" value="0.5" id="lfoRate" />
+    <div class="slider-hints"><span>slow</span><span>fast</span></div>
+  </div>
+
+  <div class="slider-row">
+    <div class="slider-header">
+      <label>LFO depth</label>
+      <span class="val" id="lfoDepthLabel">60%</span>
+    </div>
+    <input type="range" min="0" max="100" step="1" value="60" id="lfoDepth" />
+    <div class="slider-hints"><span>subtle</span><span>intense</span></div>
+  </div>
+
+  <div class="slider-row">
+    <div class="slider-header">
+      <label>Base pitch</label>
+      <span class="val" id="pitchLabel">220 Hz</span>
+    </div>
+    <input type="range" min="80" max="800" step="1" value="220" id="pitchSlider" />
+  </div>
+
+  <canvas id="waveViz" width="520" height="80"></canvas>
+  <div class="status" id="statusText">Press play to start</div>
+
+  <div class="how-to">
+    <h2>Try this</h2>
+    <ul>
+      <li>Switch ramp-up ↔ ramp-down while playing to hear the direction change</li>
+      <li>Switch pitch ↔ volume modulation — same LFO, different feel</li>
+      <li>Set LFO speed to 3–4 Hz for tremolo / vibrato effect</li>
+      <li>Increase depth for a more dramatic sweep</li>
+    </ul>
+  </div>
+</div>
+
+<script>
+  let audioCtx = null, playing = false;
+  let osc = null, gainNode = null, lfoNode = null, lfoGain = null, masterGain = null, analyser = null, rafId = null;
+  let mode = 'up', target = 'pitch';
+  let lfoRate = 0.5, lfoDepth = 0.6, basePitch = 220;
+
+  const playBtn = document.getElementById('playBtn');
+  const btnUp = document.getElementById('btnUp');
+  const btnDown = document.getElementById('btnDown');
+  const btnPitch = document.getElementById('btnPitch');
+  const btnVol = document.getElementById('btnVol');
+  const canvas = document.getElementById('waveViz');
+  const vCtx = canvas.getContext('2d');
+  const statusText = document.getElementById('statusText');
+
+  function setActive(btn, siblings) {
+    [btn, ...siblings].forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+  }
+
+  function buildSawBuffer(actx, rate, up) {
+    const sr = actx.sampleRate;
+    const len = Math.round(sr / rate);
+    const buf = actx.createBuffer(1, len, sr);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      const t = i / len;
+      data[i] = up ? (2 * t - 1) : (1 - 2 * t);
+    }
+    return buf;
+  }
+
+  function startAudio() {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 2048;
+    masterGain = audioCtx.createGain();
+    masterGain.gain.value = 0.35;
+    osc = audioCtx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.value = basePitch;
+    gainNode = audioCtx.createGain();
+    lfoNode = audioCtx.createBufferSource();
+    lfoNode.buffer = buildSawBuffer(audioCtx, lfoRate, mode === 'up');
+    lfoNode.loop = true;
+    lfoGain = audioCtx.createGain();
+    if (target === 'pitch') {
+      lfoGain.gain.value = lfoDepth * 200;
+      gainNode.gain.value = 1;
+      lfoNode.connect(lfoGain);
+      lfoGain.connect(osc.frequency);
+    } else {
+      gainNode.gain.value = 0.5;
+      lfoGain.gain.value = lfoDepth * 0.5;
+      lfoNode.connect(lfoGain);
+      lfoGain.connect(gainNode.gain);
+    }
+    osc.connect(gainNode);
+    gainNode.connect(masterGain);
+    masterGain.connect(analyser);
+    analyser.connect(audioCtx.destination);
+    osc.start();
+    lfoNode.start();
+  }
+
+  function stopAudio() {
+    if (osc) { try { osc.stop(); } catch(e){} osc = null; }
+    if (lfoNode) { try { lfoNode.stop(); } catch(e){} lfoNode = null; }
+    if (audioCtx) { audioCtx.close(); audioCtx = null; }
+    cancelAnimationFrame(rafId);
+  }
+
+  function drawWave() {
+    if (!analyser) return;
+    rafId = requestAnimationFrame(drawWave);
+    const W = canvas.width, H = canvas.height;
+    const data = new Uint8Array(analyser.frequencyBinCount);
+    analyser.getByteTimeDomainData(data);
+    vCtx.clearRect(0, 0, W, H);
+    vCtx.strokeStyle = '#185FA5';
+    vCtx.lineWidth = 1.5;
+    vCtx.beginPath();
+    const slice = W / data.length;
+    for (let i = 0; i < data.length; i++) {
+      const x = i * slice;
+      const y = (data[i] / 128) * (H / 2);
+      i === 0 ? vCtx.moveTo(x, y) : vCtx.lineTo(x, y);
+    }
+    vCtx.stroke();
+  }
+
+  function updateStatus() {
+    const dir = mode === 'up' ? 'rising' : 'falling';
+    const tgt = target === 'pitch' ? 'pitch' : 'volume';
+    statusText.textContent = playing
+      ? `Playing — ${dir} ramp, modulating ${tgt} at ${lfoRate.toFixed(1)} Hz`
+      : 'Press play to start';
+  }
+
+  function restart() {
+    if (playing) { stopAudio(); startAudio(); drawWave(); }
+    updateStatus();
+  }
+
+  playBtn.onclick = () => {
+    if (playing) {
+      stopAudio();
+      playing = false;
+      playBtn.textContent = '▶ Play';
+      playBtn.classList.remove('playing');
+      vCtx.clearRect(0, 0, canvas.width, canvas.height);
+    } else {
+      startAudio();
+      playing = true;
+      playBtn.textContent = '⏹ Stop';
+      playBtn.classList.add('playing');
+      drawWave();
+    }
+    updateStatus();
+  };
+
+  btnUp.onclick = () => { mode = 'up'; setActive(btnUp, [btnDown]); restart(); };
+  btnDown.onclick = () => { mode = 'down'; setActive(btnDown, [btnUp]); restart(); };
+  btnPitch.onclick = () => { target = 'pitch'; setActive(btnPitch, [btnVol]); restart(); };
+  btnVol.onclick = () => { target = 'volume'; setActive(btnVol, [btnPitch]); restart(); };
+
+  document.getElementById('lfoRate').oninput = e => {
+    lfoRate = parseFloat(e.target.value);
+    document.getElementById('lfoRateLabel').textContent = lfoRate.toFixed(1) + ' Hz';
+    restart();
+  };
+  document.getElementById('lfoDepth').oninput = e => {
+    lfoDepth = parseInt(e.target.value) / 100;
+    document.getElementById('lfoDepthLabel').textContent = parseInt(e.target.value) + '%';
+    restart();
+  };
+  document.getElementById('pitchSlider').oninput = e => {
+    basePitch = parseInt(e.target.value);
+    document.getElementById('pitchLabel').textContent = basePitch + ' Hz';
+    if (osc) osc.frequency.value = basePitch;
+  };
+</script>
+</body>
+</html>
